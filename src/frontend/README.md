@@ -17,7 +17,7 @@ Implemented in Python with Flask.
 | `/payment` | POST  | 🔒    |  Submits a new internal payment transaction to `ledgerwriter`                             |
 | `/ready`   | GET   |       |  Readiness probe endpoint.                                                                |
 | `/signup`  | GET   |       |  Renders signup page if not authenticated. Otherwise redirects to `/home`                 |
-| `/signup`  | POST  |       |  Submits new user signup request to `userservice`                                         |
+| `/signup`  | POST  |       |  Submits new user signup request to Auth0 when configured, then provisions `userservice`  |
 | `/version` | GET   |       |  Returns the contents of `$VERSION`                                                       |
 
 ### Environment Variables
@@ -38,6 +38,14 @@ Implemented in Python with Flask.
   - boolean, set to `true` to toggle the CymbalBank logo and name. Defaults to `false`.
 - `ENV_PLATFORM`
   - a string to customize the platform banner depending on where application is running. Available options [alibaba, aws, azure, gcp, local, onprem]
+- `AUTH0_DOMAIN`
+  - the Auth0 tenant domain used for `/dbconnections/signup`. Optional
+- `AUTH0_CLIENT_ID`
+  - the Auth0 application client ID for signup. Optional
+- `AUTH0_CONNECTION`
+  - the Auth0 database connection name used for signup. Optional
+- `AUTH0_EMAIL_DOMAIN`
+  - optional email domain used to synthesize an email from the username for Auth0 database connections that require email
 
 - ConfigMap `environment-config`:
   - `LOCAL_ROUTING_NUM`
