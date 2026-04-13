@@ -49,6 +49,7 @@ from traced_thread_pool_executor import TracedThreadPoolExecutor
 BALANCE_NAME = "balance"
 CONTACTS_NAME = "contacts"
 TRANSACTION_LIST_NAME = "transaction_list"
+AUTH0_SIGNUP_SUCCESS_CODES = (200, 201)
 
 # pylint: disable-msg=too-many-locals
 # pylint: disable-msg=too-many-branches
@@ -577,28 +578,68 @@ def create_app():
     @app.route("/signup", methods=['POST'])
     def signup():
         """
-        Submits signup request to userservice
+        Submits signup request to Auth0 when configured and provisions
+        the local app user in userservice.
 
-        Fails if userservice does not accept input form data
+        Fails if Auth0 or userservice does not accept input form data
         """
         try:
-            # create user
             app.logger.debug('Creating new user.')
+            if app.config['AUTH0_SIGNUP_ENABLED']:
+                _create_auth0_user(request.form)
+
             resp = requests.post(url=app.config["USERSERVICE_URI"],
                                  data=request.form,
                                  timeout=app.config['BACKEND_TIMEOUT'])
             if resp.status_code == 201:
-                # user created. Attempt login
                 app.logger.info('New user created.')
                 return _login_helper(request.form['username'],
                                      request.form['password'],
                                      request.args)
+            app.logger.error('Local user provisioning failed with status %s: %s',
+                             resp.status_code,
+                             resp.text)
         except requests.exceptions.RequestException as err:
             app.logger.error('Error creating new user: %s', str(err))
         return redirect(url_for('login',
                                 msg='Error: Account creation failed',
                                 _external=True,
                                 _scheme=app.config['SCHEME']))
+
+    def _create_auth0_user(form):
+        auth0_signup_data = {
+            'client_id': app.config['AUTH0_CLIENT_ID'],
+            'connection': app.config['AUTH0_CONNECTION'],
+            'password': form['password'],
+            'username': form['username'],
+            'given_name': form['firstname'],
+            'family_name': form['lastname'],
+            'name': '{} {}'.format(form['firstname'], form['lastname']),
+            'nickname': form['username'],
+            'user_metadata': {
+                'birthday': form['birthday'],
+                'timezone': form['timezone'],
+            },
+        }
+
+        email_domain = app.config.get('AUTH0_EMAIL_DOMAIN')
+        if email_domain:
+            auth0_signup_data['email'] = '{}@{}'.format(form['username'], email_domain)
+
+        headers = {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+        }
+        resp = requests.post(url=app.config['AUTH0_SIGNUP_URI'],
+                             json=auth0_signup_data,
+                             headers=headers,
+                             timeout=app.config['BACKEND_TIMEOUT'])
+        if resp.status_code not in AUTH0_SIGNUP_SUCCESS_CODES:
+            app.logger.error('Auth0 user creation failed with status %s: %s',
+                             resp.status_code,
+                             resp.text)
+            resp.raise_for_status()
+        app.logger.info('Auth0 user created.')
 
     @app.route('/logout', methods=['POST'])
     def logout():
@@ -673,6 +714,18 @@ def create_app():
         os.environ.get('CONTACTS_API_ADDR'))
     app.config['PUBLIC_KEY'] = open(os.environ.get('PUB_KEY_PATH'), 'r').read()
     app.config['LOCAL_ROUTING'] = os.getenv('LOCAL_ROUTING_NUM')
+    app.config['AUTH0_DOMAIN'] = os.getenv('AUTH0_DOMAIN')
+    app.config['AUTH0_CLIENT_ID'] = os.getenv('AUTH0_CLIENT_ID')
+    app.config['AUTH0_CONNECTION'] = os.getenv('AUTH0_CONNECTION')
+    app.config['AUTH0_EMAIL_DOMAIN'] = os.getenv('AUTH0_EMAIL_DOMAIN')
+    app.config['AUTH0_SIGNUP_ENABLED'] = all([
+        app.config['AUTH0_DOMAIN'],
+        app.config['AUTH0_CLIENT_ID'],
+        app.config['AUTH0_CONNECTION'],
+    ])
+    if app.config['AUTH0_SIGNUP_ENABLED']:
+        app.config['AUTH0_SIGNUP_URI'] = 'https://{}/dbconnections/signup'.format(
+            app.config['AUTH0_DOMAIN'])
     # timeout in seconds for calls to the backend
     app.config['BACKEND_TIMEOUT'] = int(os.getenv('BACKEND_TIMEOUT', '4'))
     app.config['TOKEN_NAME'] = 'token'

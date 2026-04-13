@@ -11,3 +11,4 @@ opentelemetry-propagator-gcp==1.7.0
 opentelemetry-instrumentation-flask==0.48b0
 opentelemetry-instrumentation-jinja2==0.48b0
 opentelemetry-instrumentation-requests==0.48b0
+pytest==7.4.4

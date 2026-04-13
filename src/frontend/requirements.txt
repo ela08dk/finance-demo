@@ -132,6 +132,17 @@ pycparser==2.22
     # via cffi
 pyjwt==2.9.0
     # via -r requirements.in
+iniconfig==2.1.0
+    # via pytest
+packaging==24.1
+    # via
+    #   gunicorn
+    #   opentelemetry-instrumentation-flask
+    #   pytest
+pluggy==1.6.0
+    # via pytest
+pytest==7.4.4
+    # via -r requirements.in
 requests==2.32.4
     # via
     #   -r requirements.in
